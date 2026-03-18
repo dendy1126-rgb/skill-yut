@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>능력 윷놀이</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; margin: 0; padding: 16px; background: #1a1a2e; color: #eee; }
+    #app { max-width: 1200px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 16px; }
+    .turn-info { font-size: 1.1rem; }
+    #yut-result { font-size: 1.5rem; margin: 8px 0; min-height: 28px; }
+    #throw-yut { padding: 10px 24px; font-size: 1rem; cursor: pointer; background: #4a90d9; color: #fff; border: none; border-radius: 8px; }
+    #throw-yut:disabled { opacity: 0.5; cursor: not-allowed; }
+    #throw-yut:not(:disabled):hover { background: #357abd; }
+    #setup-screen { background: #16213e; padding: 24px; border-radius: 12px; margin-bottom: 24px; }
+    .setup-row { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; }
+    .setup-block { flex: 1; min-width: 260px; }
+    .setup-block h3 { margin-top: 0; color: #7fdbff; }
+    .setup-block label { display: block; margin-top: 12px; }
+    .setup-block select { width: 100%; padding: 8px; margin-top: 4px; font-size: 14px; }
+    #start-game { display: block; margin: 24px auto 0; padding: 12px 32px; font-size: 1.1rem; cursor: pointer; background: #2ecc71; color: #fff; border: none; border-radius: 8px; }
+    #start-game:hover { background: #27ae60; }
+    .hidden { display: none !important; }
+    #game-screen { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+    #board-container { flex-shrink: 0; overflow-x: auto; }
+    #board { background: #1e3a5f; border-radius: 12px; display: block; }
+    .board-legend { text-align: center; margin-top: 8px; font-size: 14px; color: #7fdbff; }
+    #sidebar { flex: 1; min-width: 280px; }
+    #piece-select, #ability-panel { margin-bottom: 16px; padding: 12px; background: #16213e; border-radius: 8px; }
+    .player-status { padding: 12px; background: #16213e; border-radius: 8px; margin-bottom: 12px; }
+    .piece-btn { display: inline-block; margin: 4px; padding: 8px 12px; background: #4a90d9; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+    .piece-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status-line { margin: 4px 0; font-size: 0.9rem; }
+
+    .header-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+    .btn-secondary { padding: 10px 16px; font-size: 0.95rem; cursor: pointer; background: rgba(127, 219, 255, 0.12); color: #d7f5ff; border: 1px solid rgba(127, 219, 255, 0.25); border-radius: 8px; }
+    .btn-secondary:hover { background: rgba(127, 219, 255, 0.18); }
+
+    .setup-actions { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; padding: 18px; z-index: 9999; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: min(960px, 100%); max-height: min(85vh, 920px); overflow: auto; background: #0f1831; border: 1px solid rgba(127, 219, 255, 0.22); border-radius: 14px; box-shadow: 0 20px 70px rgba(0,0,0,0.45); }
+    .modal header { text-align: left; margin: 0; padding: 16px 18px; border-bottom: 1px solid rgba(127, 219, 255, 0.14); position: sticky; top: 0; background: linear-gradient(180deg, rgba(15,24,49,0.98), rgba(15,24,49,0.90)); backdrop-filter: blur(6px); }
+    .modal-title { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+    .modal-title h3 { margin: 0; color: #7fdbff; font-size: 1.2rem; }
+    .modal-close { padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); color: #eee; cursor: pointer; }
+    .modal-close:hover { background: rgba(255,255,255,0.1); }
+    .modal-body { padding: 14px 18px 18px; }
+    .note { color: rgba(238,238,238,0.82); font-size: 0.95rem; margin: 10px 0 14px; line-height: 1.5; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: rgba(46, 204, 113, 0.14); border: 1px solid rgba(46, 204, 113, 0.22); color: #bff3cf; margin-right: 6px; }
+    details.rule { background: rgba(255,255,255,0.04); border: 1px solid rgba(127, 219, 255, 0.12); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+    details.rule > summary { cursor: pointer; font-weight: 700; color: #e9fbff; }
+    details.rule > summary small { font-weight: 400; color: rgba(238,238,238,0.70); margin-left: 8px; }
+    .rule p, .rule li { color: rgba(238,238,238,0.86); line-height: 1.55; }
+    .rule ul { margin: 8px 0 0 18px; padding: 0; }
+    .rule h4 { margin: 12px 0 6px; color: #7fdbff; }
+
+    /* Yut panel (big, left side) */
+    #left-panel { width: 240px; min-width: 220px; background: #16213e; border-radius: 12px; padding: 14px; }
+    #left-panel h3 { margin: 0 0 10px 0; color: #7fdbff; font-size: 1.05rem; }
+    #yut-name { font-size: 1.25rem; font-weight: 800; margin: 6px 0 10px; min-height: 30px; }
+    #yut-sub { color: rgba(238,238,238,0.75); font-size: 0.92rem; min-height: 18px; }
+    .yut-anim { display: inline-flex; gap: 10px; align-items: center; justify-content: center; height: 120px; margin: 10px 0; width: 100%; }
+    .yut-stick { width: 22px; height: 110px; border-radius: 12px; position: relative; transform-style: preserve-3d; transition: transform 260ms ease; }
+    .yut-face { position: absolute; inset: 0; border-radius: 12px; border: 1px solid rgba(0,0,0,0.25); backface-visibility: hidden; box-shadow: inset 0 2px 0 rgba(255,255,255,0.25), 0 10px 24px rgba(0,0,0,0.15); }
+    /* 기본(안 뒤집힘)=어두운 면(점 있는 면), 뒤집힘=밝은 면 */
+    .yut-front { background: linear-gradient(180deg, #b68f3b, #7c5f23); }
+    .yut-back { background: linear-gradient(180deg, #f4e7cf, #dfc694); transform: rotateY(180deg); }
+    .yut-stick.is-back { transform: rotateY(180deg); }
+    /* 점은 "어두운 면"에 찍힘 */
+    .yut-stick.marked .yut-front::after {
+      content: "";
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      left: 50%;
+      top: 70%;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.78);
+      box-shadow: 0 1px 0 rgba(255,255,255,0.15);
+    }
+    .yut-anim.rolling .yut-stick { animation: yutFlip 520ms ease-in-out infinite; }
+    .yut-anim.rolling .yut-stick:nth-child(2) { animation-delay: 90ms; }
+    .yut-anim.rolling .yut-stick:nth-child(3) { animation-delay: 180ms; }
+    .yut-anim.rolling .yut-stick:nth-child(4) { animation-delay: 270ms; }
+    @keyframes yutFlip {
+      0% { transform: rotateY(0deg) translateY(0px); }
+      50% { transform: rotateY(180deg) translateY(-3px); }
+      100% { transform: rotateY(360deg) translateY(0px); }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>능력 윷놀이</h1>
+      <p class="turn-info">턴: <span id="current-turn">1</span> | <span id="current-player"></span></p>
+      <div id="yut-result"></div>
+      <div class="header-actions">
+        <button id="throw-yut" disabled>윷 던지기</button>
+        <button id="open-rules" class="btn-secondary" type="button">설명/규칙 보기</button>
+      </div>
+    </header>
+    <section id="setup-screen">
+      <h2>게임 설정</h2>
+      <p class="note">
+        능력/옥 효과가 많아서 처음엔 헷갈릴 수 있어요. 게임 시작 전에 <span class="pill">설명/규칙</span>을 한 번 보고 들어가면 편합니다.
+      </p>
+      <div class="setup-row">
+        <div class="setup-block">
+          <h3>플레이어 1</h3>
+          <label>능력 선택</label>
+          <select id="p1-ability"></select>
+          <label>옥 선택 (신수옥)</label>
+          <select id="p1-sinsu"></select>
+          <label>옥 선택 (짐승옥)</label>
+          <select id="p1-jimsung"></select>
+        </div>
+        <div class="setup-block">
+          <h3>플레이어 2</h3>
+          <label>능력 선택</label>
+          <select id="p2-ability"></select>
+          <label>옥 선택 (신수옥)</label>
+          <select id="p2-sinsu"></select>
+          <label>옥 선택 (짐승옥)</label>
+          <select id="p2-jimsung"></select>
+        </div>
+      </div>
+      <div class="setup-actions">
+        <button id="start-game" type="button">게임 시작</button>
+        <button id="open-rules-setup" class="btn-secondary" type="button">설명/규칙 자세히</button>
+      </div>
+    </section>
+    <main id="game-screen" class="hidden">
+      <aside id="left-panel">
+        <h3>윷</h3>
+        <div id="yut-name"></div>
+        <div id="yut-anim" class="yut-anim" aria-hidden="true">
+          <div class="yut-stick marked"><div class="yut-face yut-front"></div><div class="yut-face yut-back"></div></div>
+          <div class="yut-stick"><div class="yut-face yut-front"></div><div class="yut-face yut-back"></div></div>
+          <div class="yut-stick"><div class="yut-face yut-front"></div><div class="yut-face yut-back"></div></div>
+          <div class="yut-stick"><div class="yut-face yut-front"></div><div class="yut-face yut-back"></div></div>
+        </div>
+        <div id="yut-sub"></div>
+      </aside>
+      <div id="board-container">
+        <canvas id="board" width="520" height="520"></canvas>
+      </div>
+      <div id="sidebar">
+        <div id="piece-select"></div>
+        <div id="ability-panel"></div>
+        <div id="status-p1" class="player-status"></div>
+        <div id="status-p2" class="player-status"></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="rules-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="modal">
+      <header>
+        <div class="modal-title">
+          <h3 id="rules-title">게임 설명 / 능력 / 신수옥 / 짐승옥</h3>
+          <button id="close-rules" class="modal-close" type="button" aria-label="닫기">닫기 (Esc)</button>
+        </div>
+        <p class="note" style="margin: 8px 0 0;">
+          아래는 현재 버전에 적용되는 “설정/플레이 규칙”을 위한 요약입니다. (세부 구현은 추후 업데이트 가능)
+        </p>
+      </header>
+      <div class="modal-body">
+        <details class="rule" open>
+          <summary>기본 규칙 <small>윷/승리/추가턴</small></summary>
+          <ul>
+            <li><b>윷 결과</b>: 도(1), 개(2), 걸(3), 윷(4), 모(5), 뒷도(-1)</li>
+            <li><b>추가 턴</b>: 윷(4) 또는 모(5)가 나오면 한 번 더 던짐</li>
+            <li><b>승리</b>: 말 4개를 모두 도착(20)에 넣으면 승리</li>
+          </ul>
+        </details>
+
+        <details class="rule">
+          <summary>주 능력 <small>12종</small></summary>
+          <h4>선인</h4>
+          <p>말을 잡을 수 없지만 혜택이 있는 불살형 능력자. 말을 잡을 수 없다. 대신 자신의 말이 다른 자신의 말의 앞뒤 2칸 이내에 있을 시 둘 중 앞에 있는 말이 업을 수 있게 된다.</p>
+          <h4>포도청</h4>
+          <p>말을 업을 수 없지만 혜택이 있는 몰살형 능력자. 말을 업을 수 없다. 대신 상대 말의 앞뒤 1칸 이내에 있을 시 말을 잡고, 만약 그 말이 자신보다 앞에 있다면 그 말의 위치로 이동한다. (뒤로 잡는 건 자신이 이동했는데 한 칸 넘었을 때만 가능, 이후에 다른 말이 와서 잡는 건 안됨)</p>
+          <h4>착호갑사</h4>
+          <p>선택한 무기를 이용해 말을 잡는 선택형 능력자. 인옥의 공포 효과 지속시간이 1 줄어든다.</p>
+          <ul>
+            <li><b>쇠뇌</b>: 자신보다 4칸 앞의 말도 맞춰 잡음. 단, 꺾인 길에 있으면 거리와 무관하게 불가. 1회 발사 후 2턴 동안은 근거리도 불가(같은 칸이면 그냥 겹침).</li>
+            <li><b>창</b>: 자신보다 4칸 앞의 말도 잡음. 길이 꺾여도 가능. 단, 상대가 3칸 안에 있으면 불가(같은 칸이면 그냥 겹침).</li>
+          </ul>
+          <h4>기마병</h4>
+          <p>뒤로 절대 가지 않음. 항상 나온 전진 수에 1을 더한 만큼 전진(3턴마다 1 대신 2를 더할 수 있음). 업 불가, 지름길 불가. (뒷도도 1칸 전진)</p>
+          <h4>조총병</h4>
+          <p>거리 제한 없이 저격 가능. 단, 장전이 되어야 잡기 가능(장전 5턴). 업 불가. 말이 하나는 나가 있어야 사용 가능.</p>
+          <h4>장군</h4>
+          <p>조건에 따라 형태가 바뀌는 루트형.</p>
+          <ul>
+            <li><b>기마 장군</b>: 한 번에 두 번 이동(한 번에 말 하나에만 적용).</li>
+            <li><b>통제사</b>: 자신에게서 3~7칸 떨어진 말을 잡음. 단, 그 범위 안에 적이 있으면 공격 불가(말 하나에만 적용).</li>
+            <li><b>명군</b>: 잡을수록 강화(1명 이동거리+2 선택, 2명 잡는 거리 앞+1, 3명 앞뒤+1, 4명 앞뒤+1 & 이동거리 +1~2 선택).</li>
+            <li><b>기본 장군</b>: 능력 사용 시 1칸 앞 적을 잡음 → 다음 능력은 전진베기로 1칸 전진(두 능력 쿨 1턴).</li>
+          </ul>
+          <h4>신기전</h4>
+          <p>시작 시 중앙 칸에 신기전 말 1개 추가 생성(움직일 수 없음). 5번마다 상대 말을 저격해 잡음. 상대가 중앙 칸에 오면 체력 1 감소(체력 감소 후, 그 말이 뒤로 가지 않는 이상 추가 피해 없음/겹침). 총 체력 3. 부서지면 말을 2번 잡아 다시 지을 수 있음.</p>
+          <h4>발도술</h4>
+          <p>3번마다 1칸 전진. 도착 칸 또는 한 칸 앞의 말은 즉시 잡힘. 일반 이동으로 잡으면 즉시 3칸 전진(윷 던지기도 하기). 단, 스킬로 잡을 때는 3칸 전진 효과 발동 안 됨.</p>
+          <h4>변덕쟁이</h4>
+          <p>랜덤형. 낙(뒷도) 시 33%로 +3 / -3 / 0. 이동 시 개 이하가 나오면 33%로 2/3/4칸. 모가 2연속이면 33%로 (도착에 가장 가까운 말 뒤로 이동) 또는 (가장 멀리 있는 말 앞으로 이동) 또는 (가장 가까운 말 뒤로 이동) 추가효과.</p>
+          <h4>기린옥 보유자</h4>
+          <p>기린옥으로 신수옥 강화.</p>
+          <ul>
+            <li><b>청룡옥</b>: 횟수 +1</li>
+            <li><b>백호옥</b>: 용맹함 상태 턴 수 +1</li>
+            <li><b>주작옥</b>: 말 당 부활 +1</li>
+            <li><b>현무옥</b>: 한기 이동거리 감소 보정 +1, 맹독 해제 턴 -1</li>
+          </ul>
+          <h4>허락되지 않은 짐승옥 보유자(묘옥 보유자)</h4>
+          <p>묘(猫)옥 보유. 짐승옥 장착 불가(설정에 따라 제한). 잡힌 말이 영혼이 되어 3턴 생존. 영혼은 무적, 이동거리 +3. 영혼이 상대를 잡으면 빙의해 일반 말이 됨. 이후 일반 상태에서 다시 잡히면 그대로 잡힘.</p>
+          <h4>임금</h4>
+          <p>3턴마다 명령: 우리 말 보내기/상대 말 잡기/상대 턴 1회 막기/자신을 잡지 못하게/상대 말 탈출 불가 등. 단, 명령마다 10% 반란으로 능력 소멸, 거기서 20%로 나가있는 모든 말이 사라질 수 있음.</p>
+        </details>
+
+        <details class="rule">
+          <summary>신수옥 <small>4종</small></summary>
+          <ul>
+            <li><b>청룡옥</b>: 말 하나를 즉시 잡는다. 1번만 사용.</li>
+            <li><b>백호옥</b>: 3턴마다 원하는 말에게 용맹함 부여. 용맹함 말은 이동거리 +2, 한 번 이동하면 사라짐.</li>
+            <li><b>주작옥</b>: 말이 죽어도 말 당 1번, 잡은 사람을 자신보다 1칸 뒤로 보낸 후 “잡히지 않음” 판정으로 생존.</li>
+            <li><b>현무옥</b>: 5턴마다 상대 말에게 한기/맹독 부여 가능. 한기: 이동거리 -2(3턴 후 해제). 맹독: 3턴 후 말이 사라짐(잡힘 판정 아님).</li>
+          </ul>
+        </details>
+
+        <details class="rule">
+          <summary>짐승옥 <small>12종</small></summary>
+          <ul>
+            <li><b>자옥</b>: 잡을 때 대신 상대에게 업힐 수 있음(3턴 유지). 언제든 업은 상대를 잡을 수 있음. 대신 아군끼리 업기 불가.</li>
+            <li><b>축옥</b>: 모가 나오면 3칸만 이동. 대신 걸 미만이 나와도 3칸 이동.</li>
+            <li><b>인옥(호랑이)</b>: 시작 3턴 뒤부터 2턴마다 ‘나와있지 않은’ 상대 말 모두에 공포(2턴) 또는 아군 말 1개에 용기(2턴) 부여. 공포: 다음 턴 출전 불가. 용기: 뒤로 가지 않음.</li>
+            <li><b>묘옥</b>: 말 모두에 경계 부여. 경계: 잡혀도 바로 앞칸으로 피함(1회 후 사라지고 기절로 변경, 다음 턴 이동 불가).</li>
+            <li><b>진옥</b>: 말 하나를 넣고 시작 가능. 대신 이동거리 -2(최소 1, 뒷도는 정상).</li>
+            <li><b>사옥</b>: 시작 후 4턴 동안 죽지 않음. 대신 이때 잡히면 다음 이동 동안 이동거리 -2.</li>
+            <li><b>오옥</b>: 이동거리 +1.</li>
+            <li><b>미옥</b>: 시작 후 5턴 동안 잡히지 않음. 대신 그 5턴 동안은 자신도 상대를 잡을 수 없음.</li>
+            <li><b>신옥</b>: 시작하고 단 한 번 나무 생성. 나무 칸에 있으면 잡혀도 나무 체력만 감소하고 생존(총 체력 2).</li>
+            <li><b>유옥</b>: 시작 후 3턴 동안 이동거리 +2, 상대가 1칸 앞에 있어도 잡을 수 있음. 대신 3턴 동안 지름길 불가.</li>
+            <li><b>술옥</b>: 6턴마다 상대 말 1개에 믿음(기본 5턴) 부여. 믿음: 잡을 수 없음. 그 팀 말을 잡으면 즉시 해제되고 3턴 면역.</li>
+            <li><b>해옥</b>: 잡히면 20% 확률로 패링하여 역으로 잡을 수 있음(말 당 3번 제한).</li>
+          </ul>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <script>
+(function () {
+  'use strict';
+  var YUT = { BACK: -1 };
+  // position 의미
+  // -1: 대기(집)
+  // 0~20: 윷판 위(20은 출발칸으로 되돌아온 상태, 좌표는 0과 동일)
+  // 21: 완주(출발칸에서 한 칸 더 가서 사라짐)
+  // 22~30: 지름길(대각선) 전용 칸들(가운데 1칸 포함)
+  var GOAL_POSITION = 21;
+  var ABILITIES = [
+    { id: 'seonin', name: '선인' },
+    { id: 'podo', name: '포도청' },
+    { id: 'chakhogap', name: '착호갑사' },
+    { id: 'gimabyeong', name: '기마병' },
+    { id: 'jochong', name: '조총병' },
+    { id: 'janggun', name: '장군' },
+    { id: 'singijeon', name: '신기전' },
+    { id: 'baldo', name: '발도술' },
+    { id: 'byeondeok', name: '변덕쟁이' },
+    { id: 'girin', name: '기린옥 보유자' },
+    { id: 'myo', name: '묘옥 보유자' },
+    { id: 'imgeum', name: '임금' },
+  ];
+  var SINSU_OK = [
+    { id: 'cheongryong', name: '청룡옥' },
+    { id: 'baekho', name: '백호옥' },
+    { id: 'jujak', name: '주작옥' },
+    { id: 'hyunmu', name: '현무옥' },
+  ];
+  var JIMSUNG_OK = [
+    { id: 'none', name: '(없음)' },
+    { id: 'ja', name: '자옥' },
+    { id: 'chuk', name: '축옥' },
+    { id: 'in', name: '인옥' },
+    { id: 'jin', name: '진옥' },
+    { id: 'sa', name: '사옥' },
+    { id: 'o', name: '오옥' },
+    { id: 'mi', name: '미옥' },
+    { id: 'sin', name: '신옥' },
+    { id: 'yu', name: '유옥' },
+    { id: 'sul', name: '술옥' },
+    { id: 'hae', name: '해옥' },
+  ];
+  var YUT_NAMES = { 1: '도', 2: '개', 3: '걸', 4: '윷', 5: '모' };
+  YUT_NAMES[-1] = '뒷도';
+
+  function createPiece(id) {
+    return { id: id, position: -1, stacked: false };
+  }
+
+  function createPlayer(abilityId, sinsuId, jimsungId) {
+    var p = {
+      abilityId: abilityId,
+      sinsuId: sinsuId,
+      jimsungId: jimsungId,
+      pieces: [createPiece(0), createPiece(1), createPiece(2), createPiece(3)],
+      catchCount: 0,
+    };
+    if (abilityId === 'gimabyeong') p.gimaExtraTurns = 3;
+    return p;
+  }
+
+  function createGame(p1, p2) {
+    return {
+      turn: 1,
+      currentPlayerIndex: 0,
+      yutResult: null,
+      phase: 'throw',
+      p1: createPlayer(p1.abilityId, p1.sinsuId, p1.jimsungId),
+      p2: createPlayer(p2.abilityId, p2.sinsuId, p2.jimsungId),
+    };
+  }
+
+  function getCurrentPlayer(game) {
+    return game.currentPlayerIndex === 0 ? game.p1 : game.p2;
+  }
+
+  function getOpponent(game) {
+    return game.currentPlayerIndex === 0 ? game.p2 : game.p1;
+  }
+
+  function throwYut() {
+    // darkUp[i] = 1(어두운 면이 위) / 0(밝은 면이 위)
+    // 어두운 면이 위로 나온 개수로 도/개/걸/윷/모를 만든다.
+    // - 어두운 0개: 모(5)  -> 밝은 면이 위로 보임
+    // - 어두운 4개: 윷(4)  -> 어두운 면이 위로 보임(모의 반대)
+    var faces = [];
+    var darkCount = 0;
+    for (var i = 0; i < 4; i++) {
+      var darkUp = Math.random() < 0.5 ? 1 : 0;
+      faces.push(darkUp);
+      darkCount += darkUp;
+    }
+    var value;
+    if (darkCount === 0) value = 5;        // 모
+    else if (darkCount === 4) value = 4;   // 윷
+    else value = darkCount;                // 도/개/걸 (1~3)
+
+    // 뒷도 규칙: 도(어두운 1개)인데, 그 1개가 "맨 왼쪽(표식)"이면 뒷도
+    if (value === 1 && faces[0] === 1 && faces[1] === 0 && faces[2] === 0 && faces[3] === 0) value = -1;
+    return { value: value, faces: faces };
+  }
+
+  function getMoveCount(yutValue) {
+    return yutValue === -1 ? -1 : yutValue;
+  }
+
+  function getEffectiveMoveCount(game) {
+    var move = getMoveCount(game.yutResult);
+    var player = getCurrentPlayer(game);
+    if (player.abilityId === 'gimabyeong') {
+      if (move < 0) move = 1;
+      else move += player.gimaExtraTurns === 0 ? 2 : 1;
+    }
+    return move;
+  }
+
+  function getMovablePieces(game, moveCount) {
+    var player = getCurrentPlayer(game);
+    var list = [];
+    for (var i = 0; i < player.pieces.length; i++) {
+      var piece = player.pieces[i];
+      if (piece.position < 0) {
+        // 출발칸(0)은 포함하지 않고, 나온 수만큼 바로 전진해서 진입
+        if (moveCount > 0) {
+          var enterTo = moveSteps(0, moveCount, false);
+          list.push({ piece: piece, from: -1, to: enterTo, isStart: true, canShortcut: false, toShortcut: null });
+        }
+      } else if (piece.position >= 0 && piece.position < GOAL_POSITION && !piece.stacked) {
+        var toMain;
+        if (moveCount < 0) {
+          toMain = piece.position + moveCount;
+          if (toMain < 0) toMain = 0;
+        } else {
+          toMain = moveSteps(piece.position, moveCount, false);
+        }
+        var canShortcut = moveCount > 0 && hasShortcutAt(piece.position);
+        var toShortcut = canShortcut ? moveSteps(piece.position, moveCount, true) : null;
+        list.push({ piece: piece, from: piece.position, to: toMain, isStart: false, canShortcut: canShortcut, toShortcut: toShortcut });
+      }
+    }
+    return list;
+  }
+
+  function doThrow(game) {
+    var r = throwYut();
+    game.yutResult = r.value;
+    game.yutFaces = r.faces;
+    game.phase = 'choose_piece';
+    return r.value;
+  }
+
+  function applyMove(game, piece, moveCount, useShortcut) {
+    if (piece.position < 0) {
+      // 출발칸(0)을 밟지 않고, 나온 수만큼 바로 전진해서 진입
+      piece.position = moveSteps(0, moveCount, false);
+      return { landed: piece.position, caught: [], stacked: false, finished: piece.position === GOAL_POSITION };
+    }
+    var targetPos;
+    if (moveCount < 0) {
+      targetPos = piece.position + moveCount;
+      if (targetPos < 0) targetPos = 0;
+    } else {
+      targetPos = moveSteps(piece.position, moveCount, !!useShortcut);
+    }
+    piece.position = targetPos;
+    var caught = [];
+    // 완주는 말이 사라지는 상태이므로 잡기/겹침이 발생하지 않음
+    if (targetPos !== GOAL_POSITION) {
+      var opp = getOpponent(game);
+      for (var i = 0; i < opp.pieces.length; i++) {
+        var p = opp.pieces[i];
+        if (p.position === targetPos && p.position >= 0 && p.position < GOAL_POSITION) caught.push(p);
+      }
+    }
+    return { landed: targetPos, caught: caught, stacked: false, finished: targetPos === GOAL_POSITION };
+  }
+
+  function applyCatch(game, caughtPieces, byPiece) {
+    var player = getCurrentPlayer(game);
+    for (var i = 0; i < caughtPieces.length; i++) {
+      var target = caughtPieces[i];
+      if (target.position >= GOAL_POSITION) continue;
+      target.position = -1;
+      target.stacked = false;
+      player.catchCount = (player.catchCount || 0) + 1;
+    }
+  }
+
+  function endTurn(game, throwAgain) {
+    var player = getCurrentPlayer(game);
+    if (player.abilityId === 'gimabyeong' && player.gimaExtraTurns !== undefined) {
+      if (player.gimaExtraTurns === 0) player.gimaExtraTurns = 3;
+      else player.gimaExtraTurns--;
+    }
+    if (throwAgain) {
+      game.phase = 'throw';
+      game.yutResult = null;
+      return;
+    }
+    game.currentPlayerIndex = 1 - game.currentPlayerIndex;
+    game.turn++;
+    game.phase = 'throw';
+    game.yutResult = null;
+  }
+
+  function checkWin(game) {
+    var p1 = 0, p2 = 0, i;
+    for (i = 0; i < game.p1.pieces.length; i++) if (game.p1.pieces[i].position === GOAL_POSITION) p1++;
+    for (i = 0; i < game.p2.pieces.length; i++) if (game.p2.pieces[i].position === GOAL_POSITION) p2++;
+    if (p1 === 4) return 0;
+    if (p2 === 4) return 1;
+    return -1;
+  }
+
+  var game = null;
+  // 윷판 좌표(각 변 6칸: 큰 칸 포함, "작은 칸 +1" 반영)
+  // 0=출발(왼쪽 아래) → 위(5) → 오른쪽(10) → 아래(15) → 왼쪽(19) → 20=출발칸 복귀(좌표 동일)
+  // 22=중앙, 23~26/27~30=대각선(지름길) 중간 칸들
+  function getBoardPositions(w, h) {
+    var m = 50;
+    var a = m, b = w - m;
+    var y1 = m;
+    var step = (b - a) / 5; // 6칸(점 6개)이라 5등분
+
+    function xy(ix, iy) {
+      // 좌우 반전(미러링): ix가 커질수록 왼쪽으로 이동
+      return [b - ix * step, y1 + iy * step];
+    }
+
+    var pts = [];
+    // 바깥 둘레(총 20칸 + 복귀칸 20)
+    pts[0] = xy(0, 5);
+    pts[1] = xy(0, 4);
+    pts[2] = xy(0, 3);
+    pts[3] = xy(0, 2);
+    pts[4] = xy(0, 1);
+    pts[5] = xy(0, 0);
+    pts[6] = xy(1, 0);
+    pts[7] = xy(2, 0);
+    pts[8] = xy(3, 0);
+    pts[9] = xy(4, 0);
+    pts[10] = xy(5, 0);
+    pts[11] = xy(5, 1);
+    pts[12] = xy(5, 2);
+    pts[13] = xy(5, 3);
+    pts[14] = xy(5, 4);
+    pts[15] = xy(5, 5);
+    pts[16] = xy(4, 5);
+    pts[17] = xy(3, 5);
+    pts[18] = xy(2, 5);
+    pts[19] = xy(1, 5);
+    pts[20] = xy(0, 5); // 출발 복귀(좌표 동일)
+
+    // 대각선(실제 칸) - 중앙은 정중앙(2.5,2.5)로 둬서 "가운데 한 칸"을 유지
+    pts[22] = [ (a + b) / 2, (a + b) / 2 ]; // 중앙
+    // 좌상(5) ↔ 우하(15): 5-23-24-22-25-26-15
+    pts[23] = xy(1, 1);
+    pts[24] = xy(2, 2);
+    pts[25] = xy(3, 3);
+    pts[26] = xy(4, 4);
+    // 우상(10) ↔ 좌하(0): 10-27-28-22-29-30-0
+    pts[27] = xy(4, 1);
+    pts[28] = xy(3, 2);
+    pts[29] = xy(2, 3);
+    pts[30] = xy(1, 4);
+
+    return pts;
+  }
+
+  function hasShortcutAt(pos) {
+    return pos === 0 || pos === 5 || pos === 10 || pos === 15;
+  }
+
+  function shortcutTypeFromCorner(pos) {
+    if (pos === 5 || pos === 15) return 'tlbr';
+    if (pos === 10 || pos === 0) return 'trbl';
+    return null;
+  }
+
+  function advanceMain(pos) {
+    if (pos < 0) return pos;
+    if (pos === GOAL_POSITION) return GOAL_POSITION;
+    if (pos === 20) return GOAL_POSITION; // 복귀칸에서 한 칸 더 가면 완주
+    if (pos >= 0 && pos <= 19) return pos + 1;
+    // 지름길 칸은 main에서 직접 진입하지 않음
+    return pos;
+  }
+
+  function shortcutDirFromCorner(pos) {
+    // 지름길을 “진입한 코너 기준으로” 반대 코너까지 가면 종료
+    if (pos === 5 || pos === 10) return 'forward';
+    if (pos === 15 || pos === 0) return 'reverse';
+    return 'forward';
+  }
+
+  function advanceShortcut(pos, shortcutType, dir) {
+    // TLBR: 5-23-24-22-25-26-15 (forward), 15-26-25-22-24-23-5 (reverse)
+    if (shortcutType === 'tlbr') {
+      if (dir === 'forward') {
+        if (pos === 5) return { nextPos: 23, stay: true };
+        if (pos === 23) return { nextPos: 24, stay: true };
+        if (pos === 24) return { nextPos: 22, stay: true };
+        if (pos === 22) return { nextPos: 25, stay: true };
+        if (pos === 25) return { nextPos: 26, stay: true };
+        if (pos === 26) return { nextPos: 15, stay: false };
+      } else {
+        if (pos === 15) return { nextPos: 26, stay: true };
+        if (pos === 26) return { nextPos: 25, stay: true };
+        if (pos === 25) return { nextPos: 22, stay: true };
+        if (pos === 22) return { nextPos: 24, stay: true };
+        if (pos === 24) return { nextPos: 23, stay: true };
+        if (pos === 23) return { nextPos: 5, stay: false };
+      }
+    }
+
+    // TRBL: 10-27-28-22-29-30-0 (forward), 0-30-29-22-28-27-10 (reverse)
+    if (shortcutType === 'trbl') {
+      if (dir === 'forward') {
+        if (pos === 10) return { nextPos: 27, stay: true };
+        if (pos === 27) return { nextPos: 28, stay: true };
+        if (pos === 28) return { nextPos: 22, stay: true };
+        if (pos === 22) return { nextPos: 29, stay: true };
+        if (pos === 29) return { nextPos: 30, stay: true };
+        if (pos === 30) return { nextPos: 0, stay: false };
+      } else {
+        if (pos === 0) return { nextPos: 30, stay: true };
+        if (pos === 30) return { nextPos: 29, stay: true };
+        if (pos === 29) return { nextPos: 22, stay: true };
+        if (pos === 22) return { nextPos: 28, stay: true };
+        if (pos === 28) return { nextPos: 27, stay: true };
+        if (pos === 27) return { nextPos: 10, stay: false };
+      }
+    }
+
+    return { nextPos: advanceMain(pos), stay: false };
+  }
+
+  function moveSteps(fromPos, steps, useShortcut) {
+    var pos = fromPos;
+    var shortcutType = useShortcut ? shortcutTypeFromCorner(fromPos) : null;
+    var shortcutDir = useShortcut ? shortcutDirFromCorner(fromPos) : 'forward';
+    var onShortcut = !!shortcutType;
+    for (var s = 0; s < steps; s++) {
+      if (pos === GOAL_POSITION) break;
+      if (onShortcut) {
+        var r = advanceShortcut(pos, shortcutType, shortcutDir);
+        pos = r.nextPos;
+        onShortcut = r.stay;
+      } else {
+        pos = advanceMain(pos);
+      }
+    }
+    return pos;
+  }
+
+  function $(id) { return document.getElementById(id); }
+
+  function fillSelect(selId, options) {
+    var sel = $(selId);
+    if (!sel) return;
+    var html = '';
+    for (var i = 0; i < options.length; i++) {
+      html += '<option value="' + options[i].id + '">' + options[i].name + '</option>';
+    }
+    sel.innerHTML = html;
+  }
+
+  function showScreen(setup, gameScreen) {
+    var a = $('setup-screen'), b = $('game-screen');
+    if (a) a.classList.toggle('hidden', !setup);
+    if (b) b.classList.toggle('hidden', !gameScreen);
+  }
+
+  function renderTurn() {
+    if (!game) return;
+    var el = $('current-turn');
+    if (el) el.textContent = game.turn;
+    var player = getCurrentPlayer(game);
+    var name = game.currentPlayerIndex === 0 ? '플레이어 1' : '플레이어 2';
+    var ab = null;
+    for (var i = 0; i < ABILITIES.length; i++) if (ABILITIES[i].id === player.abilityId) { ab = ABILITIES[i]; break; }
+    el = $('current-player');
+    if (el) el.textContent = name + ' (' + (ab ? ab.name : player.abilityId) + ')';
+  }
+
+  function renderYutResult() {
+    var el = $('yut-result');
+    if (!el) return;
+    if (!game || game.yutResult === null) { el.textContent = ''; return; }
+    var move = getEffectiveMoveCount(game);
+    el.textContent = (YUT_NAMES[game.yutResult] || game.yutResult) + ' (' + (move > 0 ? '+' : '') + move + '칸)';
+  }
+
+  function setRolling(isRolling) {
+    var anim = $('yut-anim');
+    if (!anim) return;
+    anim.classList.toggle('rolling', !!isRolling);
+  }
+
+  function renderYutVisual() {
+    var nameEl = $('yut-name');
+    var subEl = $('yut-sub');
+    var anim = $('yut-anim');
+    if (!nameEl || !subEl || !anim) return;
+    if (!game || game.yutResult === null) {
+      nameEl.textContent = '';
+      subEl.textContent = '';
+      var sticks0 = anim.querySelectorAll('.yut-stick');
+      for (var i = 0; i < sticks0.length; i++) sticks0[i].classList.remove('is-back');
+      return;
+    }
+    var move = getEffectiveMoveCount(game);
+    nameEl.textContent = (YUT_NAMES[game.yutResult] || game.yutResult);
+    subEl.textContent = (move > 0 ? '+' : '') + move + '칸';
+
+    var faces = game.yutFaces || [1, 1, 1, 1];
+    var sticks = anim.querySelectorAll('.yut-stick');
+    for (i = 0; i < sticks.length; i++) {
+      // darkUp=1이면 어두운 면(기본)이 위, darkUp=0이면 밝은 면이 위(뒤집힘)
+      sticks[i].classList.toggle('is-back', !faces[i]);
+    }
+  }
+
+  function renderThrowButton() {
+    var btn = $('throw-yut');
+    if (btn) btn.disabled = !game || game.phase !== 'throw';
+  }
+
+  function drawBoard() {
+    var canvas = $('board');
+    if (!canvas || !game) return;
+    var ctx = canvas.getContext('2d');
+    var w = canvas.width, h = canvas.height;
+    var path = getBoardPositions(w, h);
+    var m = 50, a = m, b = w - m;
+    var cx = (a + b) / 2, cy = (a + b) / 2;
+
+    // 연한 크림색 판 배경
+    ctx.fillStyle = '#f5f0e6';
+    ctx.fillRect(0, 0, w, h);
+
+    // 갈색 연결선: 바깥 사각형(0~20)
+    ctx.strokeStyle = '#8b6914';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(path[0][0], path[0][1]);
+    for (var i = 1; i <= 20; i++) ctx.lineTo(path[i][0], path[i][1]);
+    ctx.stroke();
+
+    // 대각선(지름길) 연결선: 실제 칸을 따라
+    ctx.beginPath();
+    // 5-23-24-22-25-26-15
+    ctx.moveTo(path[5][0], path[5][1]);
+    ctx.lineTo(path[23][0], path[23][1]);
+    ctx.lineTo(path[24][0], path[24][1]);
+    ctx.lineTo(path[22][0], path[22][1]);
+    ctx.lineTo(path[25][0], path[25][1]);
+    ctx.lineTo(path[26][0], path[26][1]);
+    ctx.lineTo(path[15][0], path[15][1]);
+    // 10-27-28-22-29-30-0
+    ctx.moveTo(path[10][0], path[10][1]);
+    ctx.lineTo(path[27][0], path[27][1]);
+    ctx.lineTo(path[28][0], path[28][1]);
+    ctx.lineTo(path[22][0], path[22][1]);
+    ctx.lineTo(path[29][0], path[29][1]);
+    ctx.lineTo(path[30][0], path[30][1]);
+    ctx.lineTo(path[0][0], path[0][1]);
+    ctx.stroke();
+
+    // 꽃/칸 색 (모서리+중앙=빨강·노랑, 나머지=번갈아)
+    var smallColors = ['#e8a84a', '#f0c8d0', '#6ba3c4', '#7ab87a'];
+    var nodeIds = [];
+    for (var j = 0; j <= 20; j++) nodeIds.push(j);
+    nodeIds.push(22, 23, 24, 25, 26, 27, 28, 29, 30);
+    for (var ni = 0; ni < nodeIds.length; ni++) {
+      var id = nodeIds[ni];
+      var x = path[id][0], y = path[id][1];
+      var isCorner = (id === 0 || id === 5 || id === 10 || id === 15 || id === 20);
+      var isCenter = (id === 22);
+      var r = (isCorner || isCenter) ? 22 : 16;
+
+      if (isCorner) {
+        ctx.fillStyle = '#c9302c';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#8b0000';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#f4e04d';
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = smallColors[id % 4];
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#8b6914';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 중앙은 22번 칸으로 표시(위 루프에서 그림)
+
+    // 진행 방향 화살표
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    function drawArrow(fromIdx, toIdx, size) {
+      var p1 = path[fromIdx], p2 = path[toIdx];
+      if (!p1 || !p2) return;
+      var vx = p2[0] - p1[0], vy = p2[1] - p1[1];
+      var len = Math.sqrt(vx * vx + vy * vy) || 1;
+      vx /= len; vy /= len;
+      var mx = (p1[0] + p2[0]) / 2;
+      var my = (p1[1] + p2[1]) / 2;
+      var ax = mx - vx * 6;
+      var ay = my - vy * 6;
+      ctx.beginPath();
+      ctx.moveTo(ax + (-vy) * size, ay + (vx) * size);
+      ctx.lineTo(mx + vx * size * 1.6, my + vy * size * 1.6);
+      ctx.lineTo(ax + (vy) * size, ay + (-vx) * size);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // 외곽 기본 경로: 0 → 20 시계 방향
+    for (var aIdx = 0; aIdx < 20; aIdx++) {
+      drawArrow(aIdx, aIdx + 1, 4);
+    }
+    // 지름길 경로: 5 → 15, 10 → 0 방향
+    drawArrow(5, 23, 4);
+    drawArrow(23, 24, 4);
+    drawArrow(24, 22, 4);
+    drawArrow(22, 25, 4);
+    drawArrow(25, 26, 4);
+    drawArrow(26, 15, 4);
+
+    drawArrow(10, 27, 4);
+    drawArrow(27, 28, 4);
+    drawArrow(28, 22, 4);
+    drawArrow(22, 29, 4);
+    drawArrow(29, 30, 4);
+    drawArrow(30, 0, 4);
+
+    // 칸 번호는 표시하지 않음(지저분해 보여서 제거)
+
+    // 출발 글씨
+    ctx.fillStyle = '#222';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('출발', path[0][0] + 28, path[0][1]);
+
+    // 말 (빨강=플레이어1, 파랑=플레이어2)
+    var colors = ['#c0392b', '#2980b9'];
+    for (var pl = 0; pl <= 1; pl++) {
+      var plData = pl === 0 ? game.p1 : game.p2;
+      for (var pi = 0; pi < plData.pieces.length; pi++) {
+        var piece = plData.pieces[pi];
+        if (piece.position < 0) continue;
+        if (piece.position >= GOAL_POSITION) continue; // 완주 시 말이 사라짐
+        var idx = piece.position;
+        if (!path[idx]) continue;
+        var pt = path[idx];
+        var x = pt[0] + (pi % 2) * 12 - 6;
+        var y = pt[1] + (pl === 0 ? -14 : 14) + Math.floor(pi / 2) * 6;
+        ctx.fillStyle = colors[pl];
+        ctx.beginPath();
+        ctx.arc(x, y, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+  }
+
+  function renderPieceSelect() {
+    if (!game) return;
+    var moveCount = getEffectiveMoveCount(game);
+    var list = getMovablePieces(game, moveCount);
+    var container = $('piece-select');
+    if (!container) return;
+    container.innerHTML = '<h4>말 선택</h4>';
+    if (list.length === 0) {
+      container.innerHTML += '<p>움직일 수 있는 말이 없습니다.</p>';
+      return;
+    }
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
+      var btn = document.createElement('button');
+      btn.className = 'piece-btn';
+      btn.textContent = item.isStart
+        ? '말 ' + (item.piece.id + 1) + ' (시작): → ' + item.to
+        : '말 ' + (item.piece.id + 1) + ': ' + item.from + ' → ' + item.to;
+      (function (piece) {
+        btn.onclick = function () { selectPiece(piece, false); };
+      })(item.piece);
+      container.appendChild(btn);
+
+      if (item.canShortcut) {
+        var btn2 = document.createElement('button');
+        btn2.className = 'piece-btn';
+        btn2.textContent = '말 ' + (item.piece.id + 1) + ' (지름길): ' + item.from + ' → ' + item.toShortcut;
+        (function (piece) {
+          btn2.onclick = function () { selectPiece(piece, true); };
+        })(item.piece);
+        container.appendChild(btn2);
+      }
+    }
+  }
+
+  function selectPiece(piece, useShortcut) {
+    if (!game) return;
+    // 한 번 선택한 뒤에는 같은 턴에 다시 실행되지 않도록 보호
+    if (game.phase !== 'choose_piece') return;
+    var moveCount = getEffectiveMoveCount(game);
+    var result = applyMove(game, piece, moveCount, useShortcut);
+    applyCatch(game, result.caught, piece);
+    drawBoard();
+    var winner = checkWin(game);
+    if (winner >= 0) {
+      alert('플레이어 ' + (winner + 1) + ' 승리!');
+      showScreen(true, false);
+      return;
+    }
+    var again = game.yutResult >= 1 && game.yutResult <= 5 && (game.yutResult === 5 || game.yutResult === 4);
+    endTurn(game, again);
+    game.phase = 'throw';
+    game.yutResult = null;
+    render();
+  }
+
+  function render() {
+    if (!game) return;
+    renderTurn();
+    renderYutResult();
+    renderYutVisual();
+    renderThrowButton();
+    if (game.phase === 'choose_piece') renderPieceSelect();
+    drawBoard();
+    var s1 = $('status-p1'), s2 = $('status-p2');
+    if (s1) {
+      var arr = [];
+      for (var i = 0; i < game.p1.pieces.length; i++) {
+        var pos = game.p1.pieces[i].position;
+        if (pos >= 0 && pos < GOAL_POSITION) arr.push(String(pos));
+        else if (pos === GOAL_POSITION) arr.push('완주');
+      }
+      s1.innerHTML = '<h4>플레이어 1</h4><div class="status-line">말: ' + arr.join(', ') + '</div>';
+    }
+    if (s2) {
+      arr = [];
+      for (i = 0; i < game.p2.pieces.length; i++) {
+        pos = game.p2.pieces[i].position;
+        if (pos >= 0 && pos < GOAL_POSITION) arr.push(String(pos));
+        else if (pos === GOAL_POSITION) arr.push('완주');
+      }
+      s2.innerHTML = '<h4>플레이어 2</h4><div class="status-line">말: ' + arr.join(', ') + '</div>';
+    }
+  }
+
+  function onThrow() {
+    if (!game) return;
+    // 연출: 잠깐 굴리고 결과 표시
+    setRolling(true);
+    renderThrowButton();
+    setTimeout(function () {
+      doThrow(game);
+      setRolling(false);
+
+      // 버그 수정: 이동할 말이 하나도 없으면 자동으로 턴을 넘김(갇힘 방지)
+      var moveCount = getEffectiveMoveCount(game);
+      var list = getMovablePieces(game, moveCount);
+      if (list.length === 0) {
+        $('yut-result').textContent = (YUT_NAMES[game.yutResult] || game.yutResult) + ' (이동할 말 없음 → 턴 넘김)';
+        endTurn(game, false);
+        render();
+        return;
+      }
+
+      render();
+    }, 650);
+  }
+
+  function startGame() {
+    var p1 = { abilityId: $('p1-ability').value, sinsuId: $('p1-sinsu').value, jimsungId: $('p1-jimsung').value };
+    var p2 = { abilityId: $('p2-ability').value, sinsuId: $('p2-sinsu').value, jimsungId: $('p2-jimsung').value };
+    // 묘옥 보유자는 짐승옥을 장착할 수 없음(능력 자체로 묘옥 효과를 보유)
+    if (p1.abilityId === 'myo' && p1.jimsungId !== 'none') { alert('「묘옥 보유자」는 짐승옥을 장착할 수 없습니다.'); return; }
+    if (p2.abilityId === 'myo' && p2.jimsungId !== 'none') { alert('「묘옥 보유자」는 짐승옥을 장착할 수 없습니다.'); return; }
+    game = createGame(p1, p2);
+    // UI 초기화
+    game.yutFaces = [1, 1, 1, 1];
+    showScreen(false, true);
+    render();
+  }
+
+  function init() {
+    fillSelect('p1-ability', ABILITIES);
+    fillSelect('p2-ability', ABILITIES);
+    fillSelect('p1-sinsu', SINSU_OK);
+    fillSelect('p2-sinsu', SINSU_OK);
+    fillSelect('p1-jimsung', JIMSUNG_OK);
+    fillSelect('p2-jimsung', JIMSUNG_OK);
+    var startBtn = $('start-game'), throwBtn = $('throw-yut');
+    if (startBtn) startBtn.addEventListener('click', startGame);
+    if (throwBtn) throwBtn.addEventListener('click', onThrow);
+
+    function syncJimsungLock(playerIdx) {
+      var abilitySel = $(playerIdx === 1 ? 'p1-ability' : 'p2-ability');
+      var jimsungSel = $(playerIdx === 1 ? 'p1-jimsung' : 'p2-jimsung');
+      if (!abilitySel || !jimsungSel) return;
+      var isMyo = abilitySel.value === 'myo';
+      jimsungSel.disabled = isMyo;
+      if (isMyo) jimsungSel.value = 'none';
+    }
+    var p1Ability = $('p1-ability');
+    var p2Ability = $('p2-ability');
+    if (p1Ability) p1Ability.addEventListener('change', function () { syncJimsungLock(1); });
+    if (p2Ability) p2Ability.addEventListener('change', function () { syncJimsungLock(2); });
+    syncJimsungLock(1);
+    syncJimsungLock(2);
+
+    var modal = $('rules-modal');
+    function openRules() {
+      if (!modal) return;
+      modal.classList.add('open');
+      var closeBtn = $('close-rules');
+      if (closeBtn) closeBtn.focus();
+    }
+    function closeRules() {
+      if (!modal) return;
+      modal.classList.remove('open');
+    }
+    var openBtn = $('open-rules');
+    var openBtn2 = $('open-rules-setup');
+    var closeBtn = $('close-rules');
+    if (openBtn) openBtn.addEventListener('click', openRules);
+    if (openBtn2) openBtn2.addEventListener('click', openRules);
+    if (closeBtn) closeBtn.addEventListener('click', closeRules);
+    if (modal) {
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal) closeRules();
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeRules();
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+  </script>
+</body>
+</html>
